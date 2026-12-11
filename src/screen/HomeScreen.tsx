@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   View,
   Text,
@@ -9,39 +8,51 @@ import {
 } from 'react-native';
 import { ExtendedScreenType } from '../../App';
 import { UserHeader } from '../component/common/UserHeader';
+import { useTranslation } from '../i18n';
 
 interface HomeScreenProps {
   userName?: string;
   onNavigate: (screen: ExtendedScreenType) => void;
   onLogout: () => void;
+  onOpenAbout?: () => void;
   activeScreen?: ExtendedScreenType | null;
 }
 
+/** The five production-area worksheets, in the plant's area order. */
+const WORKSHEETS: { screen: ExtendedScreenType; label: string; badge: string }[] = [
+  { screen: 'RING_1', label: 'Ring 1', badge: 'R1' },
+  { screen: 'RING_2', label: 'Ring 2', badge: 'R2' },
+  { screen: 'RING_3', label: 'Ring 3', badge: 'R3' },
+  { screen: 'SEALING_ELEMENT', label: 'Sealing Element', badge: 'SE' },
+  { screen: 'DOUBLE_JACKETED', label: 'Double Jacketed Gasket', badge: 'DJG' },
+  { screen: 'GNM', label: 'Gasket Non Metal', badge: 'GNM' },
+];
+
+/**
+ * Home screen: one worksheet entry per production area (Ring 1/2/3, Sealing
+ * Element, Double Jacketed Gasket) plus the profile. Entry is flat data input —
+ * there is no CS/SO task to pick first.
+ */
 export const HomeScreen = ({
   userName = '',
   onNavigate,
   onLogout,
+  onOpenAbout,
   activeScreen,
 }: HomeScreenProps) => {
+  const { t } = useTranslation();
   const isTaskActive = Boolean(
-    activeScreen &&
-      activeScreen !== 'HOME' &&
-      activeScreen !== 'PEKERJAAN_CS' &&
-      activeScreen !== 'PROFIL'
+    activeScreen && activeScreen !== 'HOME' && activeScreen !== 'PROFIL'
   );
-
-  const handleLanjutkanPekerjaan = () => {
-    if (isTaskActive && activeScreen) {
-      onNavigate(activeScreen);
-    } else {
-      onNavigate('PEKERJAAN_CS');
-    }
-  };
 
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        <UserHeader userName={userName} onLogout={onLogout} />
+        <UserHeader
+          userName={userName}
+          onLogout={onLogout}
+          onOpenAbout={onOpenAbout}
+        />
 
         <View style={styles.centerSection}>
           <Image
@@ -51,7 +62,7 @@ export const HomeScreen = ({
           />
 
           <View style={styles.worksheetBadge}>
-            <Text style={styles.worksheetText}>WORK SHEET</Text>
+            <Text style={styles.worksheetText}>{t('home.worksheetBadge')}</Text>
           </View>
 
           <View style={styles.dividerContainer}>
@@ -62,52 +73,37 @@ export const HomeScreen = ({
         </View>
 
         <View style={styles.menuContainer}>
-          <TouchableOpacity
-            style={styles.cardBtn}
-            onPress={() => onNavigate('PEKERJAAN_CS')}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.cardLabel}>Pekerjaan CS/SO</Text>
-            <View style={[styles.badgeTag, styles.csBadge]}>
-              <Text style={styles.csBadgeText}>CS</Text>
-            </View>
-          </TouchableOpacity>
-
-          {/* Tombol Lanjutkan Pekerjaan Aktif */}
-          <TouchableOpacity
-            style={styles.cardBtn}
-            onPress={handleLanjutkanPekerjaan}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.cardLabel}>Lanjutkan Pekerjaan Aktif</Text>
-
-            <View
-              style={[
-                styles.badgeTag,
-                isTaskActive ? styles.aktifBadge : styles.inaktifBadge,
-              ]}
+          {WORKSHEETS.map((sheet) => (
+            <TouchableOpacity
+              key={sheet.screen}
+              style={styles.cardBtn}
+              onPress={() => onNavigate(sheet.screen)}
+              activeOpacity={0.7}
             >
-              <Text
-                style={
-                  isTaskActive ? styles.aktifBadgeText : styles.inaktifBadgeText
-                }
-              >
-                {isTaskActive ? 'AKTIF' : 'KOSONG'}
-              </Text>
-            </View>
-          </TouchableOpacity>
+              <Text style={styles.cardLabel}>{sheet.label}</Text>
+              <View style={[styles.badgeTag, styles.areaBadge]}>
+                <Text style={styles.areaBadgeText}>{sheet.badge}</Text>
+              </View>
+            </TouchableOpacity>
+          ))}
 
           <TouchableOpacity
             style={styles.cardBtn}
             onPress={() => onNavigate('PROFIL')}
             activeOpacity={0.7}
           >
-            <Text style={styles.cardLabel}>Profil Saya</Text>
+            <Text style={styles.cardLabel}>{t('home.profile')}</Text>
             <View style={[styles.badgeTag, styles.akunBadge]}>
-              <Text style={styles.akunBadgeText}>AKUN</Text>
+              <Text style={styles.akunBadgeText}>{t('home.accountBadge')}</Text>
             </View>
           </TouchableOpacity>
         </View>
+
+        {isTaskActive && (
+          <Text style={styles.activeHint}>
+            {t('home.unsavedHint')}
+          </Text>
+        )}
       </ScrollView>
     </View>
   );
@@ -146,7 +142,6 @@ const styles = StyleSheet.create({
   },
   worksheetText: {
     fontSize: 13,
-    
     fontWeight: '700',
     color: '#334155',
     letterSpacing: 1.5,
@@ -189,7 +184,6 @@ const styles = StyleSheet.create({
   },
   cardLabel: {
     fontSize: 16,
-    
     fontWeight: '700',
     color: '#0F172A',
   },
@@ -198,31 +192,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 12,
   },
-  csBadge: {
+  areaBadge: {
     backgroundColor: '#0F172A',
   },
-  csBadgeText: {
+  areaBadgeText: {
     color: '#FFFFFF',
     fontSize: 11,
-    
-    fontWeight: '700',
-  },
-  aktifBadge: {
-    backgroundColor: '#FEF3C7',
-  },
-  aktifBadgeText: {
-    color: '#D97706',
-    fontSize: 11,
-    
-    fontWeight: '700',
-  },
-  inaktifBadge: {
-    backgroundColor: '#F1F5F9',
-  },
-  inaktifBadgeText: {
-    color: '#94A3B8',
-    fontSize: 11,
-    
     fontWeight: '700',
   },
   akunBadge: {
@@ -231,7 +206,12 @@ const styles = StyleSheet.create({
   akunBadgeText: {
     color: '#475569',
     fontSize: 11,
-    
     fontWeight: '700',
+  },
+  activeHint: {
+    marginTop: 20,
+    fontSize: 12,
+    color: '#94A3B8',
+    textAlign: 'center',
   },
 });

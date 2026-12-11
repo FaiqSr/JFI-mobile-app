@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, Modal, FlatList } from 'react-native';
 import { RFValue } from 'react-native-responsive-fontsize';
+import { RING2_JOB_DESC } from '../../constants/jobDescOptions';
+import { useTranslation } from '../../i18n';
+import {
+  requiredFieldStyle,
+  normalFieldStyle,
+} from '../common/requiredFieldStyle';
 
 interface FormInformationProps {
   namaOperator: string;
@@ -25,44 +31,23 @@ export const FormInformationRing2: React.FC<FormInformationProps> = ({
   setJobNoted = () => {},
   machineOptions,
 }) => {
+  const { t } = useTranslation();
   const [modalVisible, setModalVisible] = useState(false);
 
-  const jobOptions = machineOptions ?? [
-    'Tidak Ada Pilihan',
-    'Las Pahat - Asah Pahat', 
-    'BUBUT 1', 
-    'BUBUT 2', 
-    'BUBUT 3', 
-    'BUBUT 4', 
-    'BUBUT 5', 
-    'BUBUT 6', 
-    'BUBUT 7', 
-    'BUBUT 8', 
-    'BUBUT 9', 
-    'BUBUT 10', 
-    'BUBUT 11', 
-    'CNC', 
-    'TURRET 1', 
-    'TURRET 2', 
-    'TURRET 3', 
-    'TURRET 4', 
-    'TURRET 5',
-  ];
+  const jobOptions = machineOptions ?? RING2_JOB_DESC;
 
   const isNoChoice = jobDescription === 'Tidak Ada Pilihan' || jobDescription === '*Tidak ada pilihan';
 
   return (
     <View style={styles.card}>
-      <Text style={styles.cardTitle}>Information</Text>
+      <Text style={styles.cardTitle}>{t('form.information')}</Text>
 
       <View style={styles.labelRow}>
-        <Text style={styles.label}>
-          Operator Name <Text style={styles.asterisk}>*</Text>
-        </Text>
+        <Text style={styles.label}>{t('form.operatorName')}</Text>
       </View>
       <TextInput
-        style={[styles.input, styles.disabledInput]}
-        placeholder="Enter operator name"
+        style={[styles.input, styles.disabledInput, normalFieldStyle]}
+        placeholder={t('form.operatorNamePlaceholder')}
         placeholderTextColor="#98A2B3"
         value={namaOperator}
         onChangeText={setNamaOperator}
@@ -70,49 +55,52 @@ export const FormInformationRing2: React.FC<FormInformationProps> = ({
       />
 
       <View style={styles.labelRow}>
-        <Text style={styles.label}>
-          SO Number <Text style={styles.asterisk}>*</Text>
-        </Text>
+        <Text style={styles.label}>{t('form.soNumber')}</Text>
       </View>
       <TextInput
-        style={[styles.input, styles.disabledInput]}
-        placeholder="Enter SO number"
+        style={[styles.input, normalFieldStyle, !nomorSO && requiredFieldStyle]}
+        placeholder={t('form.soNumberPlaceholder')}
         placeholderTextColor="#98A2B3"
         value={nomorSO}
         onChangeText={setNomorSO}
-        editable={false}
+        autoCapitalize="characters"
+        autoCorrect={false}
       />
 
-      <Text style={styles.label}>
-        Job Description <Text style={styles.asterisk}>*</Text>
-      </Text>
+      <Text style={styles.label}>{t('form.jobDescription')}</Text>
       <TouchableOpacity
-        style={styles.dropdownInput}
+        style={[
+          styles.dropdownInput,
+          normalFieldStyle,
+          !jobDescription && requiredFieldStyle,
+        ]}
         activeOpacity={0.7}
         onPress={() => setModalVisible(true)}
       >
         <Text style={[styles.dropdownText, !jobDescription && styles.placeholderText]}>
-          {jobDescription || 'Select job description'}
+          {jobDescription || t('form.jobDescriptionPlaceholder')}
         </Text>
         <Text style={styles.arrowIcon}>▼</Text>
       </TouchableOpacity>
       {isNoChoice && (
-        <Text style={styles.warningText}>Noted Jobdesc wajib diisi</Text>
+        <Text style={styles.warningText}>{t('form.warnNotedJobdesc')}</Text>
       )}
 
-      <Text style={styles.label}>
-        Job Noted <Text style={styles.asterisk}>*</Text>
-      </Text>
+      <Text style={styles.label}>{t('form.jobNoted')}</Text>
       <TextInput
-        style={styles.input}
-        placeholder="Notes"
+        style={[
+          styles.input,
+          normalFieldStyle,
+          isNoChoice && !jobNoted && requiredFieldStyle,
+        ]}
+        placeholder={t('form.jobNotedPlaceholder')}
         placeholderTextColor="#98A2B3"
         value={jobNoted}
         onChangeText={setJobNoted}
       />
       {isNoChoice && (
         <Text style={styles.warningText}>
-          Wajib diisi karena Job Description 'Tidak Ada Pilihan'
+          {t('form.warnBecauseJobDescNoChoice')}
         </Text>
       )}
 
@@ -123,7 +111,7 @@ export const FormInformationRing2: React.FC<FormInformationProps> = ({
           onPress={() => setModalVisible(false)}
         >
           <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Pilih Job Description</Text>
+            <Text style={styles.modalTitle}>{t('form.selectJobDescription')}</Text>
             <FlatList
               data={jobOptions}
               keyExtractor={(item) => item}
@@ -147,8 +135,6 @@ export const FormInformationRing2: React.FC<FormInformationProps> = ({
     </View>
   );
 };
-
-export default FormInformationRing2;
 
 const styles = StyleSheet.create({
   card: {
@@ -180,16 +166,6 @@ const styles = StyleSheet.create({
     color: '#344054',
     marginBottom: 6,
   },
-  asterisk: {
-    color: '#D92D20',
-  },
-  lockedBadge: {
-    fontSize: RFValue(10),
-    fontWeight: '600',
-    color: '#667085',
-    marginLeft: 6,
-    marginBottom: 6,
-  },
   input: {
     borderWidth: 1,
     borderColor: '#EAECF0',
@@ -205,12 +181,6 @@ const styles = StyleSheet.create({
   disabledInput: {
     backgroundColor: '#F2F4F7',
     color: '#475467',
-  },
-  helperText: {
-    fontSize: RFValue(11),
-    color: '#667085',
-    
-    marginBottom: 12,
   },
   warningText: {
     fontSize: RFValue(11),

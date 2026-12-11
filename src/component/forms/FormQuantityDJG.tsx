@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 import { RFValue } from 'react-native-responsive-fontsize';
+import { useTranslation } from '../../i18n';
+import { requiredFieldStyle } from '../common/requiredFieldStyle';
 
 interface FormQuantityDJGProps {
   finishGood: number;
@@ -17,15 +19,16 @@ export const FormQuantityDJG: React.FC<FormQuantityDJGProps> = ({
   setRework,
   parseIntegerInput,
 }) => {
+  const { t } = useTranslation();
   return (
     <View style={styles.card}>
-      <Text style={styles.cardTitle}>Quantity</Text>
+      <Text style={styles.cardTitle}>{t('form.quantity')}</Text>
 
       <View style={styles.row}>
         <View style={styles.column}>
-          <Text style={styles.label}>Finish Good</Text>
+          <Text style={styles.label}>{t('form.finishGood')}</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, !finishGood && requiredFieldStyle]}
             placeholder="0"
             placeholderTextColor="#98A2B3"
             keyboardType="numeric"
@@ -35,7 +38,7 @@ export const FormQuantityDJG: React.FC<FormQuantityDJGProps> = ({
         </View>
 
         <View style={styles.column}>
-          <Text style={styles.label}>Rework</Text>
+          <Text style={styles.label}>{t('form.rework')}</Text>
           <TextInput
             style={styles.input}
             placeholder="0"
@@ -49,8 +52,6 @@ export const FormQuantityDJG: React.FC<FormQuantityDJGProps> = ({
     </View>
   );
 };
-
-export default FormQuantityDJG;
 
 const styles = StyleSheet.create({
   card: {

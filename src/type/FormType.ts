@@ -4,10 +4,10 @@ export type ScreenType =
   | 'RING_2'
   | 'RING_3'
   | 'SEALING_ELEMENT'
-  | 'DOUBLE_JACKETED';
+  | 'DOUBLE_JACKETED'
+  | 'GNM';
 
 export interface ScreenFormData {
-  taskId?: string | number;
   namaOperator: string;
   nomorSO: string;
   jobDescription: string;
@@ -23,7 +23,8 @@ export interface ScreenFormData {
   workType: string;
   startTimestamp: number | null;
   stopTimestamp: number | null;
-  isStarted: boolean;
+  startTimeText: string;
+  stopTimeText: string;
   gantiOrder: number;
   repair: number;
   materialTunggu: number;
@@ -42,10 +43,11 @@ export interface ScreenFormData {
   rework: number;
   shift: number | null;
   noteTimeActivities: string;
+  type1: string;
+  type2: string;
 }
 
 export const initialFormState: ScreenFormData = {
-  taskId: undefined,
   namaOperator: '',
   nomorSO: '',
   jobDescription: '',
@@ -61,7 +63,8 @@ export const initialFormState: ScreenFormData = {
   workType: '',
   startTimestamp: null,
   stopTimestamp: null,
-  isStarted: false,
+  startTimeText: '',
+  stopTimeText: '',
   gantiOrder: 0,
   repair: 0,
   materialTunggu: 0,
@@ -80,4 +83,6 @@ export const initialFormState: ScreenFormData = {
   rework: 0,
   shift: null,
   noteTimeActivities: '',
+  type1: '',
+  type2: '',
 };

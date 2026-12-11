@@ -6,19 +6,15 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
-import { Alert } from '../utils/appAlert';
 import { RFValue } from 'react-native-responsive-fontsize';
 
 import { FormInformationSE } from '../component/forms/FormInformationSE';
 import { FormSealingElement } from '../component/forms/FormSealingElement';
 import { FormTime } from '../component/forms/FormTime';
 import { FormQuantity } from '../component/forms/FormQuantity';
-import { openCsPdfViewer } from '../utils/csPdf';
+import { useTranslation } from '../i18n';
 
-export interface SealingElementScreenProps {
-  taskId?: string | number;
-  pdfUrl?: string;
-  userToken?: string;
+interface SealingElementScreenProps {
   namaOperator: string;
   setNamaOperator: (v: string) => void;
   nomorSO: string;
@@ -45,14 +41,10 @@ export interface SealingElementScreenProps {
   setOrVal: (v: string) => void;
   materialNoted?: string;
   setMaterialNoted?: (v: string) => void;
-  startTimestamp: number | null;
-  setStartTimestamp?: (v: number | null) => void;
-  stopTimestamp: number | null;
-  setStopTimestamp?: (v: number | null) => void;
-  isStarted: boolean;
-  setIsStarted?: (v: boolean) => void;
-  handleToggleStartStop: () => void;
-  formatHHMM: (time: number | null) => string;
+  handleChangeStartTime: (text: string) => void;
+  handleChangeStopTime: (text: string) => void;
+  startTimeText: string;
+  stopTimeText: string;
   gantiOrder: number;
   setGantiOrder: (v: number) => void;
   repair: number;
@@ -80,9 +72,9 @@ export interface SealingElementScreenProps {
 }
 
 export const SealingElementScreen: React.FC<SealingElementScreenProps> = (props) => {
+  const { t } = useTranslation();
   const handleClearForm = async () => {
     const activeOperator = props.namaOperator;
-    const activeSO = props.nomorSO;
 
     props.setJobDescription('');
     if (props.setJobNoted) props.setJobNoted('');
@@ -96,10 +88,6 @@ export const SealingElementScreen: React.FC<SealingElementScreenProps> = (props)
     props.setOrVal('');
     if (props.setMaterialNoted) props.setMaterialNoted('');
 
-    if (props.setStartTimestamp) props.setStartTimestamp(null);
-    if (props.setStopTimestamp) props.setStopTimestamp(null);
-    if (props.setIsStarted) props.setIsStarted(false);
-
     props.setGantiOrder(0);
     props.setRepair(0);
     props.setMaterialTunggu(0);
@@ -112,16 +100,9 @@ export const SealingElementScreen: React.FC<SealingElementScreenProps> = (props)
 
     props.setFinishGood(0);
     props.setNamaOperator(activeOperator);
-    props.setNomorSO(activeSO);
 
     if (props.onClear) {
       props.onClear();
-    }
-  };
-
-  const handleDownloadAndOpenPdf = () => {
-    if (!openCsPdfViewer(props.taskId ?? '', null)) {
-      Alert.alert('Informasi', 'ID Task CS tidak ditemukan.');
     }
   };
 
@@ -133,9 +114,9 @@ export const SealingElementScreen: React.FC<SealingElementScreenProps> = (props)
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={true}
       >
-        <Text style={styles.pageTitle}>Production Sealing Element</Text>
+        <Text style={styles.pageTitle}>{t('screens.sealingTitle')}</Text>
         <Text style={styles.pageSubtitle}>
-          Fill in the required information, product details, and production quantities.
+          {t('screens.ringSubtitle')}
         </Text>
 
         <FormInformationSE
@@ -173,11 +154,10 @@ export const SealingElementScreen: React.FC<SealingElementScreenProps> = (props)
         />
 
         <FormTime
-          startTimestamp={props.startTimestamp}
-          stopTimestamp={props.stopTimestamp}
-          isStarted={props.isStarted}
-          handleToggleStartStop={props.handleToggleStartStop}
-          formatHHMM={props.formatHHMM}
+          handleChangeStartTime={props.handleChangeStartTime}
+          handleChangeStopTime={props.handleChangeStopTime}
+          startTimeText={props.startTimeText}
+          stopTimeText={props.stopTimeText}
           gantiOrder={props.gantiOrder}
           setGantiOrder={props.setGantiOrder}
           repair={props.repair}
@@ -205,28 +185,20 @@ export const SealingElementScreen: React.FC<SealingElementScreenProps> = (props)
 
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.actionButtonHalf} onPress={props.onBack}>
-            <Text style={styles.actionButtonText}>Back</Text>
+            <Text style={styles.actionButtonText}>{t('common.backShort')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionButtonHalf} onPress={props.onSave}>
-            <Text style={styles.actionButtonText}>Save</Text>
+            <Text style={styles.actionButtonText}>{t('common.saveShort')}</Text>
           </TouchableOpacity>
         </View>
 
         <TouchableOpacity style={styles.clearButtonFull} onPress={handleClearForm}>
-          <Text style={styles.actionButtonText}>Clear</Text>
+          <Text style={styles.actionButtonText}>{t('common.clearShort')}</Text>
         </TouchableOpacity>
       </ScrollView>
 
-      {/* Floating Button CS PDF disamakan dengan Ring 2 & 3 */}
-      <TouchableOpacity
-        style={styles.floatingCsButton}
-        onPress={handleDownloadAndOpenPdf}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.floatingCsText}>Lihat CS (PDF)</Text>
-      </TouchableOpacity>
-    </View>
+      </View>
   );
 };
 
@@ -281,25 +253,5 @@ const styles = StyleSheet.create({
     
     fontWeight: 'normal',
     fontSize: RFValue(15),
-  },
-  floatingCsButton: {
-    position: 'absolute',
-    bottom: 20,
-    right: 16,
-    backgroundColor: '#101828',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-  },
-  floatingCsText: {
-    color: '#FFFFFF',
-    
-    fontWeight: '700',
-    fontSize: RFValue(12),
   },
 });

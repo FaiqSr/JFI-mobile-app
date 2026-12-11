@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 import { RFValue } from 'react-native-responsive-fontsize';
+import { useTranslation } from '../../i18n';
+import { requiredFieldStyle } from '../common/requiredFieldStyle';
 
 interface FormQuantityProps {
   finishGood: number;
@@ -13,13 +15,14 @@ export const FormQuantity: React.FC<FormQuantityProps> = ({
   setFinishGood,
   parseIntegerInput,
 }) => {
+  const { t } = useTranslation();
   return (
     <View style={styles.card}>
-      <Text style={styles.cardTitle}>Quantity</Text>
+      <Text style={styles.cardTitle}>{t('form.quantity')}</Text>
 
-      <Text style={styles.label}>Finish Good</Text>
+      <Text style={styles.label}>{t('form.finishGood')}</Text>
       <TextInput
-        style={styles.input}
+        style={[styles.input, !finishGood && requiredFieldStyle]}
         keyboardType="numeric"
         placeholder="0"
         placeholderTextColor="#98A2B3"
@@ -29,8 +32,6 @@ export const FormQuantity: React.FC<FormQuantityProps> = ({
     </View>
   );
 };
-
-export default FormQuantity;
 
 const styles = StyleSheet.create({
   card: {

@@ -9,8 +9,14 @@ import {
   FlatList,
 } from 'react-native';
 import { RFValue } from 'react-native-responsive-fontsize';
+import { SizeCombobox } from '../common/SizeCombobox';
+import {
+  requiredFieldStyle,
+  normalFieldStyle,
+} from '../common/requiredFieldStyle';
+import { useTranslation } from '../../i18n';
 
-export interface FormProductRing3Props {
+interface FormProductRing3Props {
   product: string;
   setProduct: (v: string) => void;
   materialType: string;
@@ -45,6 +51,7 @@ export const FormProductRing3: React.FC<FormProductRing3Props> = ({
   setNotedSize: externalSetNotedSize,
   machineSizes = [],
 }) => {
+  const { t } = useTranslation();
   const [activeModal, setActiveModal] = useState<
     'product' | 'material' | 'thickness' | null
   >(null);
@@ -126,21 +133,21 @@ export const FormProductRing3: React.FC<FormProductRing3Props> = ({
     switch (activeModal) {
       case 'product':
         return {
-          title: 'Pilih Product',
+          title: t('form.selectProduct'),
           data: productOptions,
           onSelect: setProduct,
           selected: product,
         };
       case 'material':
         return {
-          title: 'Pilih Material Type',
+          title: t('form.selectMaterialType'),
           data: materialTypeOptions,
           onSelect: setMaterialType,
           selected: materialType,
         };
       case 'thickness':
         return {
-          title: 'Pilih Thickness',
+          title: t('form.selectThickness'),
           data: thicknessOptions,
           onSelect: handleThicknessSelect,
           selected: thicknessVal,
@@ -159,32 +166,38 @@ export const FormProductRing3: React.FC<FormProductRing3Props> = ({
 
   return (
     <View style={styles.card}>
-      <Text style={styles.cardTitle}>Product</Text>
-
-      <Text style={styles.label}>
-        Product <Text style={styles.asterisk}>*</Text>
-      </Text>
-      <TouchableOpacity
-        style={styles.dropdownInput}
-        activeOpacity={0.7}
-        onPress={() => setActiveModal('product')}
-      >
-        <Text style={[styles.dropdownText, !product && styles.placeholderText]}>
-          {product || 'Select product'}
-        </Text>
-        <Text style={styles.arrowIcon}>▼</Text>
-      </TouchableOpacity>
-      {isNoProduct && (
-        <Text style={styles.warningText}>Material Noted wajib diisi</Text>
-      )}
+      <Text style={styles.cardTitle}>{t('form.product')}</Text>
 
       <View style={styles.row}>
         <View style={styles.column}>
-          <Text style={styles.label}>
-            Material Type <Text style={styles.asterisk}>*</Text>
-          </Text>
+          <Text style={styles.label}>{t('form.productLabel')}</Text>
           <TouchableOpacity
-            style={styles.dropdownInput}
+            style={[
+              styles.dropdownInput,
+              normalFieldStyle,
+              !product && requiredFieldStyle,
+            ]}
+            activeOpacity={0.7}
+            onPress={() => setActiveModal('product')}
+          >
+            <Text
+              style={[styles.dropdownText, !product && styles.placeholderText]}
+              numberOfLines={1}
+            >
+              {product || t('form.productPlaceholder')}
+            </Text>
+            <Text style={styles.arrowIcon}>▼</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.column}>
+          <Text style={styles.label}>{t('form.materialType')}</Text>
+          <TouchableOpacity
+            style={[
+              styles.dropdownInput,
+              normalFieldStyle,
+              !materialType && requiredFieldStyle,
+            ]}
             activeOpacity={0.7}
             onPress={() => setActiveModal('material')}
           >
@@ -195,39 +208,45 @@ export const FormProductRing3: React.FC<FormProductRing3Props> = ({
               ]}
               numberOfLines={1}
             >
-              {materialType || 'Select type'}
+              {materialType || t('form.materialTypePlaceholder')}
             </Text>
             <Text style={styles.arrowIcon}>▼</Text>
           </TouchableOpacity>
-          {isNoMaterialType && (
-            <Text style={styles.warningText}>Material Noted wajib diisi</Text>
-          )}
-        </View>
-
-        <View style={styles.column}>
-          <Text style={styles.label}>
-            Material Noted <Text style={styles.asterisk}>*</Text>
-          </Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Cert No. Material: -"
-            placeholderTextColor="#98A2B3"
-            value={materialNotedVal}
-            onChangeText={handleMaterialNotedChange}
-          />
-          {machineSizes.length > 0 && <View style={styles.row}>{machineSizes.map((value) => <TouchableOpacity key={value} onPress={() => setSize(value)}><Text>{value}</Text></TouchableOpacity>)}</View>}
-          {isNoChoiceMaterialNoted && (
-            <Text style={styles.warningText}>
-              Wajib diisi karena Product/Material Type 'Tidak Ada Pilihan'
-            </Text>
-          )}
         </View>
       </View>
+      {isNoProduct && (
+        <Text style={styles.warningText}>{t('form.warnMaterialNotedRequired')}</Text>
+      )}
+      {isNoMaterialType && (
+        <Text style={styles.warningText}>{t('form.warnMaterialNotedRequired')}</Text>
+      )}
+
+      <Text style={styles.label}>{t('form.materialNoted')}</Text>
+      <TextInput
+        style={[
+          styles.input,
+          normalFieldStyle,
+          isNoChoiceMaterialNoted && !materialNotedVal && requiredFieldStyle,
+        ]}
+        placeholder={t('form.certNoMaterial')}
+        placeholderTextColor="#98A2B3"
+        value={materialNotedVal}
+        onChangeText={handleMaterialNotedChange}
+      />
+      {isNoChoiceMaterialNoted && (
+        <Text style={styles.warningText}>
+          {t('form.warnBecauseProductOrMaterial')}
+        </Text>
+      )}
 
       
-      <Text style={styles.label}>Thickness</Text>
+      <Text style={styles.label}>{t('form.thickness')}</Text>
       <TouchableOpacity
-        style={styles.dropdownInput}
+        style={[
+          styles.dropdownInput,
+          normalFieldStyle,
+          !thicknessVal && requiredFieldStyle,
+        ]}
         activeOpacity={0.7}
         onPress={() => setActiveModal('thickness')}
       >
@@ -237,35 +256,31 @@ export const FormProductRing3: React.FC<FormProductRing3Props> = ({
             !thicknessVal && styles.placeholderText,
           ]}
         >
-          {thicknessVal || 'Select thickness'}
+          {thicknessVal || t('form.thicknessPlaceholder')}
         </Text>
         <Text style={styles.arrowIcon}>▼</Text>
       </TouchableOpacity>
       {isNoThickness && (
-        <Text style={styles.warningText}>Noted Size wajib diisi</Text>
+        <Text style={styles.warningText}>{t('form.warnNotedSizeRequired')}</Text>
       )}
 
       
       <View style={styles.row}>
         <View style={styles.column}>
-          <Text style={styles.label}>
-            Size <Text style={styles.asterisk}>*</Text>
-          </Text>
-          <TextInput
-            style={styles.input}
-            placeholder='1"'
-            placeholderTextColor="#98A2B3"
+          <Text style={styles.label}>{t('form.size')}</Text>
+          <SizeCombobox
             value={size}
-            onChangeText={setSize}
+            onChange={setSize}
+            suggestions={machineSizes}
+            placeholder='1"'
+            required={!size}
           />
         </View>
 
         <View style={styles.column}>
-          <Text style={styles.label}>
-            Class <Text style={styles.asterisk}>*</Text>
-          </Text>
+          <Text style={styles.label}>{t('form.class')}</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, normalFieldStyle, !classVal && requiredFieldStyle]}
             placeholder="#150"
             placeholderTextColor="#98A2B3"
             value={classVal}
@@ -275,19 +290,21 @@ export const FormProductRing3: React.FC<FormProductRing3Props> = ({
       </View>
 
       
-      <Text style={styles.label}>
-        Noted Size (OD/ID) <Text style={styles.asterisk}>*</Text>
-      </Text>
+      <Text style={styles.label}>{t('form.notedSize')}</Text>
       <TextInput
-        style={styles.input}
-        placeholder="Enter size note"
+        style={[
+          styles.input,
+          normalFieldStyle,
+          isNoThickness && !notedSizeVal && requiredFieldStyle,
+        ]}
+        placeholder={t('form.notedSizePlaceholder')}
         placeholderTextColor="#98A2B3"
         value={notedSizeVal}
         onChangeText={handleNotedSizeChange}
       />
       {isNoThickness && (
         <Text style={styles.warningText}>
-          Wajib diisi karena Thickness 'Tidak Ada Pilihan'
+          {t('form.warnBecauseThickness')}
         </Text>
       )}
 
@@ -329,8 +346,6 @@ export const FormProductRing3: React.FC<FormProductRing3Props> = ({
   );
 };
 
-export default FormProductRing3;
-
 const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
@@ -356,9 +371,6 @@ const styles = StyleSheet.create({
     
     color: '#344054',
     marginBottom: 6,
-  },
-  asterisk: {
-    color: '#D92D20',
   },
   input: {
     borderWidth: 1,

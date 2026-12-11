@@ -13,19 +13,26 @@ import {
 } from 'react-native';
 import { Alert } from '../utils/appAlert';
 import { authService } from '../api/authService';
+import { useTranslation } from '../i18n';
 
 interface LoginScreenProps {
   onLoginSuccess: () => void;
+  onOpenAbout?: () => void;
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({
+  onLoginSuccess,
+  onOpenAbout,
+}) => {
+  const { t } = useTranslation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async () => {
     if (!username.trim() || !password.trim()) {
-      Alert.alert('Peringatan', 'Nama pengguna dan kata sandi wajib diisi.');
+      Alert.alert(t('common.warning'), t('login.emptyFields'));
       return;
     }
 
@@ -64,12 +71,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Masuk</Text>
+            <Text style={styles.cardTitle}>{t('login.title')}</Text>
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Nama pengguna</Text>
+              <Text style={styles.label}>{t('login.username')}</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Masukkan nama pengguna"
+                placeholder={t('login.usernamePlaceholder')}
                 placeholderTextColor="#A0AEC0"
                 value={username}
                 onChangeText={setUsername}
@@ -78,15 +85,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Kata sandi</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="Masukkan kata sandi"
-                placeholderTextColor="#A0AEC0"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-              />
+              <Text style={styles.label}>{t('login.password')}</Text>
+              <View style={styles.passwordWrapper}>
+                <TextInput
+                  style={[styles.input, styles.passwordInput]}
+                  placeholder={t('login.passwordPlaceholder')}
+                  placeholderTextColor="#A0AEC0"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                />
+                <TouchableOpacity
+                  style={styles.eyeButton}
+                  onPress={() => setShowPassword((v) => !v)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.eyeIcon}>
+                    {showPassword ? t('login.hide') : t('login.show')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             <TouchableOpacity
@@ -98,10 +117,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               {loading ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.buttonText}>Masuk</Text>
+                <Text style={styles.buttonText}>{t('login.button')}</Text>
               )}
             </TouchableOpacity>
           </View>
+
+          {onOpenAbout && (
+            <TouchableOpacity
+              style={styles.aboutBtn}
+              onPress={onOpenAbout}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.aboutText}>
+                {t('login.aboutLink')} · v{require('../../app.json').expo.version}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -211,6 +242,25 @@ const styles = StyleSheet.create({
     
     color: '#2D3748',
   },
+  passwordWrapper: {
+    width: '100%',
+    justifyContent: 'center',
+  },
+  passwordInput: {
+    paddingRight: 110,
+  },
+  eyeButton: {
+    position: 'absolute',
+    right: 12,
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  eyeIcon: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2D3748',
+  },
   button: {
     width: '100%',
     height: 48,
@@ -227,6 +277,16 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     
+    fontWeight: '600',
+  },
+  aboutBtn: {
+    marginTop: 24,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+  },
+  aboutText: {
+    fontSize: 13,
+    color: '#64748B',
     fontWeight: '600',
   },
 });

@@ -14,7 +14,7 @@ export const authService = {
       const res = await fetch(url, {
         method: 'POST',
         headers: {
-          'Accept': 'application/json',
+          // 'Accept': 'application/json',
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ username: username.trim(), password }),
@@ -136,6 +136,27 @@ export const authService = {
       console.error('[Auth Error] Get Profile:', error?.message || error);
       return { success: false };
     }
+  },
+
+  /**
+   * Ambil nama tampilan dari server (GET /user/now) dan simpan ke AsyncStorage
+   * `userName`. Dipakai saat app dibuka / sesudah login supaya nama operator
+   * selalu berasal dari akun yang aktif, bukan nilai lama di storage.
+   * Return '' kalau profil gagal diambil (pemanggil boleh pakai nilai cache).
+   */
+  syncUserName: async (): Promise<string> => {
+    const res = await authService.getProfile();
+    if (!res.success || !res.data) return '';
+
+    const name = String(
+      res.data.full_name || res.data.name || res.data.username || ''
+    ).trim();
+
+    if (name) {
+      await AsyncStorage.setItem('userName', name);
+    }
+
+    return name;
   },
 
   updateProfile: async (payload: { full_name?: string; password?: string }, retryWithNewToken = true): Promise<{ success: boolean; data?: any }> => {

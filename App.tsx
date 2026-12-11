@@ -1,11 +1,9 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   StyleSheet,
   BackHandler,
   ActivityIndicator,
   View,
-  Text,
-  TextInput,
   DeviceEventEmitter,
 } from 'react-native';
 import { Alert } from './src/utils/appAlert';
@@ -14,44 +12,46 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { LoginScreen } from './src/screen/LoginScreen';
 import { HomeScreen } from './src/screen/HomeScreen';
-import { CsScreen } from './src/screen/CsScreen';
 import { ProfileScreen } from './src/screen/ProfileScreen';
+import { AboutScreen } from './src/screen/AboutScreen';
 import { Ring1Screen } from './src/screen/Ring1Screen';
 import { Ring2Screen } from './src/screen/Ring2Screen';
 import { Ring3Screen } from './src/screen/Ring3Screen';
 import { SealingElementScreen } from './src/screen/SealingElementScreen';
 import { DoubleJacketScreen } from './src/screen/DoubleJacketScreen';
+import { GnmScreen } from './src/screen/GnmScreen';
 
 import { ScreenType, ScreenFormData, initialFormState } from './src/type/FormType';
-import { OpenTaskItem, WorkQueueTask } from './src/type/csType';
 import {
   submitProductionData,
   getRingProps,
   getSealingProps,
   getDoubleJacketProps,
+  getGnmProps,
   getLhpMasterCatalog,
+  getJobDescOptions,
   type LhpMasterCatalog,
 } from './src/api/FormService';
 import { authService } from './src/api/authService';
-import { csService } from './src/api/csService';
-import { getItemModule, getItemSoNo } from './src/utils/csHelpers';
-
-if ((Text as any).defaultProps) {
-  (Text as any).defaultProps.allowFontScaling = false;
-} else {
-  (Text as any).defaultProps = { allowFontScaling: false };
-}
-
-if ((TextInput as any).defaultProps) {
-  (TextInput as any).defaultProps.allowFontScaling = false;
-} else {
-  (TextInput as any).defaultProps = { allowFontScaling: false };
-}
+import {
+  isValidTime,
+  normalizeTimeInput,
+  timestampToHHMM,
+  timeStringToTimestamp,
+} from './src/utils/time';
+import { useTranslation } from './src/i18n';
 
 const DRAFT_KEY = '@app_form_draft_v4';
 const LAST_SCREEN_KEY = '@app_last_active_screen';
 
-export type ExtendedScreenType = ScreenType | 'PEKERJAAN_CS' | 'PROFIL';
+/** The five production-area worksheets, in the plant's area order. */
+export type ExtendedScreenType = ScreenType | 'PROFIL' | 'ABOUT';
+
+/** Layar non-worksheet: tidak menyimpan draf, tidak punya timer, dsb. */
+const isNonWorksheetScreen = (
+  screen: ExtendedScreenType
+): screen is 'HOME' | 'PROFIL' | 'ABOUT' =>
+  screen === 'HOME' || screen === 'PROFIL' || screen === 'ABOUT';
 
 const hasValue = (val: string | number | undefined | null): boolean => {
   if (val === null || val === undefined) return false;
@@ -59,13 +59,66 @@ const hasValue = (val: string | number | undefined | null): boolean => {
   return str.length > 0;
 };
 
+/**
+ * True when the operator has entered anything meaningful on a worksheet.
+ * `namaOperator` is deliberately excluded: it is auto-filled from the logged-in
+ * user, so counting it would mark every worksheet active and drafts would never clear.
+ */
+const hasMeaningfulData = (form: ScreenFormData | undefined): boolean => {
+  if (!form) return false;
+
+  const textFields: (keyof ScreenFormData)[] = [
+    'nomorSO',
+    'jobDescription',
+    'jobNoted',
+    'product',
+    'productName',
+    'materialType',
+    'materialNoted',
+    'size',
+    'notedSize',
+    'notedSizeOdId',
+    'classVal',
+    'workType',
+    'thickness',
+    'hoop',
+    'filler',
+    'ir',
+    'orVal',
+    'idVal',
+    'odVal',
+    'metal',
+    'noteTimeActivities',
+    'startTimeText',
+    'stopTimeText',
+    'type1',
+    'type2',
+  ];
+  if (textFields.some((field) => hasValue(form[field] as string | undefined))) return true;
+
+  const counters: (keyof ScreenFormData)[] = [
+    'gantiOrder',
+    'repair',
+    'materialTunggu',
+    'operatorTime',
+    'maintenance',
+    'checking',
+    'finishGood',
+    'rework',
+  ];
+  if (counters.some((field) => Number(form[field]) > 0)) return true;
+
+  return hasValue(form.startTimestamp) || hasValue(form.stopTimestamp);
+};
+
 export default function App() {
+  const { t } = useTranslation();
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
   const [currentScreen, setCurrentScreen] = useState<ExtendedScreenType>('HOME');
-  const [userToken, setUserToken] = useState<string>(''); 
+  const [showAbout, setShowAbout] = useState<boolean>(false);
+  const [userToken, setUserToken] = useState<string>('');
   const [userName, setUserName] = useState<string>('');
-  const [selectedCsTask, setSelectedCsTask] = useState<OpenTaskItem | WorkQueueTask | null>(null);
-  
+
   const [lastActiveScreen, setLastActiveScreen] = useState<ScreenType | null>(null);
 
   const [formsData, setFormsData] = useState<Record<string, ScreenFormData>>({
@@ -74,11 +127,13 @@ export default function App() {
     RING_3: { ...initialFormState },
     SEALING_ELEMENT: { ...initialFormState },
     DOUBLE_JACKETED: { ...initialFormState },
+    GNM: { ...initialFormState },
   });
 
   const [isLoading, setIsLoading] = useState(false);
   const [isRestored, setIsRestored] = useState(false);
   const [lhpCatalogs, setLhpCatalogs] = useState<Record<string, LhpMasterCatalog>>({});
+  const [jobDescByArea, setJobDescByArea] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     if (!isLoggedIn || !userToken) return;
@@ -87,6 +142,49 @@ export default function App() {
       .then((entries) => { if (!cancelled) setLhpCatalogs(Object.fromEntries(entries.filter(([, catalog]) => catalog)) as Record<string, LhpMasterCatalog>); });
     return () => { cancelled = true; };
   }, [isLoggedIn, userToken]);
+
+  // Opsi Job Description dinamis (master `cs_mesin_alias`) per area; hanya
+  // daftar tidak kosong yang disimpan supaya fallback statis tetap dipakai.
+  useEffect(() => {
+    if (!isLoggedIn || !userToken) return;
+    let cancelled = false;
+    Promise.all(['RING_1', 'RING_2', 'RING_3', 'SE'].map((area) => getJobDescOptions(area).then((list) => [area, list] as const)))
+      .then((entries) => {
+        if (cancelled) return;
+        setJobDescByArea(
+          Object.fromEntries(entries.filter(([, list]) => list && list.length)) as Record<string, string[]>
+        );
+      });
+    return () => { cancelled = true; };
+  }, [isLoggedIn, userToken]);
+
+  // Ambil nama operator terbaru dari profil server (GET /user/now) saat app
+  // dibuka / sesudah login, supaya worksheet tidak memakai nama yang basi.
+  useEffect(() => {
+    if (!isLoggedIn || !userToken) return;
+    let cancelled = false;
+    authService.syncUserName().then((name) => {
+      if (!cancelled && name) setUserName(name);
+    });
+    return () => { cancelled = true; };
+  }, [isLoggedIn, userToken]);
+
+  // Nama operator pada setiap worksheet selalu diisi dari akun yang login dan
+  // tidak boleh kosong. Field-nya read-only di UI, jadi ini satu-satunya sumber.
+  useEffect(() => {
+    if (!isRestored || !userName) return;
+    setFormsData((prev) => {
+      let changed = false;
+      const next: Record<string, ScreenFormData> = { ...prev };
+      Object.keys(next).forEach((key) => {
+        const form = next[key];
+        if (!form || form.namaOperator === userName) return;
+        next[key] = { ...form, namaOperator: userName };
+        changed = true;
+      });
+      return changed ? next : prev;
+    });
+  }, [isRestored, userName]);
 
   const saveLastActiveScreen = useCallback(async (screen: ScreenType | null) => {
     setLastActiveScreen(screen);
@@ -104,14 +202,14 @@ export default function App() {
   const activeScreen = useMemo(() => {
     const runningTimerKey = Object.keys(formsData).find((key) => {
       const form = formsData[key];
-      return form && (form.isStarted || form.startTimestamp !== null);
+      return form && form.startTimestamp !== null;
     });
     if (runningTimerKey) return runningTimerKey as ScreenType;
 
     const activeTaskKey = Object.keys(formsData).find((key) => {
       const form = formsData[key];
       if (!form) return false;
-      return hasValue(form.taskId) || hasValue(form.nomorSO);
+      return hasMeaningfulData(form);
     });
     if (activeTaskKey) return activeTaskKey as ScreenType;
 
@@ -157,16 +255,30 @@ export default function App() {
       try {
         const jsonDraft = await AsyncStorage.getItem(DRAFT_KEY);
         const savedLastScreen = await AsyncStorage.getItem(LAST_SCREEN_KEY);
-        
+
         if (jsonDraft !== null) {
           const draft = JSON.parse(jsonDraft);
           if (draft.formsData) {
             const hasAnyData = Object.values(draft.formsData).some(
-              (form: any) => hasValue(form.taskId) || hasValue(form.nomorSO)
+              (form: any) => hasMeaningfulData(form)
             );
 
             if (hasAnyData) {
-              setFormsData(draft.formsData);
+              // Backfill fields added after the draft was written (e.g. the
+              // manual time-entry text mirrors) so old drafts still hydrate.
+              const hydratedForms: Record<string, ScreenFormData> = {};
+              Object.entries(draft.formsData).forEach(([key, form]) => {
+                const raw = (form ?? {}) as Partial<ScreenFormData>;
+                hydratedForms[key] = {
+                  ...initialFormState,
+                  ...raw,
+                  startTimeText:
+                    raw.startTimeText ?? timestampToHHMM(raw.startTimestamp ?? null),
+                  stopTimeText:
+                    raw.stopTimeText ?? timestampToHHMM(raw.stopTimestamp ?? null),
+                };
+              });
+              setFormsData(hydratedForms);
               if (savedLastScreen) {
                 setLastActiveScreen(savedLastScreen as ScreenType);
               }
@@ -207,121 +319,31 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [isRestored, currentScreen, formsData, activeScreen]);
 
-  // Validasi draf terhadap server: pastikan task "Lanjutkan Pekerjaan Aktif"
-  // masih ada di board GET /tasks/open. Task yang sudah ditutup foreman tidak
-  // muncul lagi di sana, jadi drafnya dibersihkan supaya tombol kembali KOSONG.
-  // Hanya jalan sekali setelah restore+login; gagal jaringan = fail-open
-  // (draf TIDAK dihapus, operator tidak kehilangan isian produksi).
-  const draftValidatedRef = useRef(false);
-  useEffect(() => {
-    if (draftValidatedRef.current) return;
-    if (!isRestored || !isLoggedIn || !userToken) return;
-
-    const screen = activeScreen;
-    if (!screen) return; // activeScreen selalu screen form atau null
-
-    const form = formsData[screen as ScreenType];
-    const draftTaskId = form?.taskId ? String(form.taskId).trim() : '';
-    const draftSo =
-      form?.nomorSO && String(form.nomorSO).trim() !== '-'
-        ? String(form.nomorSO).trim()
-        : '';
-    if (!draftTaskId && !draftSo) return; // tidak ada kunci untuk diverifikasi
-
-    draftValidatedRef.current = true;
-    let cancelled = false;
-
-    (async () => {
-      const res = await csService.getOpenTasks(userToken);
-      if (cancelled || !res?.success) return;
-
-      const list: any[] = Array.isArray(res.data) ? res.data : [];
-      const stillOpen = list.some((t: any) => {
-        if (draftTaskId && String(t?.id ?? '') === draftTaskId) return true;
-        if (draftSo && String(t?.so_no ?? '').trim() === draftSo) return true;
-        return false;
-      });
-
-      if (!stillOpen) {
-        setFormsData((prev) => ({
-          ...prev,
-          [screen]: { ...initialFormState, namaOperator: prev[screen]?.namaOperator || userName },
-        }));
-        saveLastActiveScreen(null);
-        Alert.alert(
-          'Pekerjaan Telah Ditutup',
-          'Task aktif sudah ditutup di server, jadi draf pekerjaan dibersihkan. Silakan pilih task baru dari Pekerjaan CS.'
-        );
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-    // Sengaja tidak bergantung pada formsData/activeScreen: validasi ini
-    // hanyalah pemeriksaan cold-start terhadap draf yang baru dimuat.
-  }, [isRestored, isLoggedIn, userToken]);
-
-  // FIX: Mengunci nomorSO dan header data agar tidak hilang saat clear/simpan
+  // Mengunci nama operator pada setiap form agar tidak hilang saat clear/simpan
   const handleClear = useCallback(async () => {
-    if (
-      currentScreen !== 'HOME' &&
-      currentScreen !== 'PEKERJAAN_CS' &&
-      currentScreen !== 'PROFIL'
-    ) {
+    if (!isNonWorksheetScreen(currentScreen)) {
       const activeData = formsData[currentScreen];
 
-      // Ambil nilai fallback dari selectedCsTask jika di state form bernilai kosong
-      const fallbackSo = selectedCsTask ? getItemSoNo(selectedCsTask) : '';
-      const fallbackTaskObj = selectedCsTask
-        ? ((selectedCsTask as any)?.item || (selectedCsTask as any)?.task || selectedCsTask)
-        : null;
-
-      const preservedTaskId =
-        activeData?.taskId ||
-        (fallbackTaskObj?.taskId || fallbackTaskObj?.task_id || fallbackTaskObj?.id || '');
-
       const preservedOperator = activeData?.namaOperator || userName;
-
-      const preservedSO =
-        activeData?.nomorSO ||
-        (activeData as any)?.noSO ||
-        (fallbackSo !== '-' ? fallbackSo : '') ||
-        '';
-
-      const preservedClass =
-        activeData?.classVal ||
-        (fallbackTaskObj?.class ? String(fallbackTaskObj.class) : '');
-
-      const preservedSize =
-        activeData?.size ||
-        (fallbackTaskObj?.size ? String(fallbackTaskObj.size) : '');
-
-      const preservedMaterial = activeData?.materialNoted || '';
 
       setFormsData((prev) => ({
         ...prev,
         [currentScreen]: {
           ...initialFormState,
-          taskId: String(preservedTaskId),
           namaOperator: String(preservedOperator),
-          nomorSO: String(preservedSO),
-          classVal: String(preservedClass),
-          size: String(preservedSize),
-          materialNoted: String(preservedMaterial),
         },
       }));
 
       saveLastActiveScreen(currentScreen as ScreenType);
     } else {
       setLastActiveScreen(null);
-      setSelectedCsTask(null);
       const emptyForms: Record<string, ScreenFormData> = {
         RING_1: { ...initialFormState, namaOperator: userName },
         RING_2: { ...initialFormState, namaOperator: userName },
         RING_3: { ...initialFormState, namaOperator: userName },
         SEALING_ELEMENT: { ...initialFormState, namaOperator: userName },
         DOUBLE_JACKETED: { ...initialFormState, namaOperator: userName },
+        GNM: { ...initialFormState, namaOperator: userName },
       };
       setFormsData(emptyForms);
 
@@ -332,18 +354,30 @@ export default function App() {
         console.error('Gagal membersihkan draf dari penyimpanan:', e);
       }
     }
-  }, [currentScreen, formsData, userName, selectedCsTask, saveLastActiveScreen]);
+  }, [currentScreen, formsData, userName, saveLastActiveScreen]);
 
   const handleNavigate = useCallback((screen: ExtendedScreenType) => {
-    if (
-      screen !== 'HOME' &&
-      screen !== 'PEKERJAAN_CS' &&
-      screen !== 'PROFIL'
-    ) {
+    if (!isNonWorksheetScreen(screen)) {
       saveLastActiveScreen(screen as ScreenType);
+      // Saat worksheet dibuka, kosongkan seluruh form kecuali nama operator.
+      // Status timer (mulai/stop) tetap dipertahankan.
+      setFormsData((prev) => {
+        const existing = prev[screen];
+        return {
+          ...prev,
+          [screen]: {
+            ...initialFormState,
+            namaOperator: existing?.namaOperator || userName,
+            startTimestamp: existing?.startTimestamp ?? null,
+            stopTimestamp: existing?.stopTimestamp ?? null,
+            startTimeText: existing?.startTimeText ?? '',
+            stopTimeText: existing?.stopTimeText ?? '',
+          },
+        };
+      });
     }
     setCurrentScreen(screen);
-  }, [saveLastActiveScreen]);
+  }, [saveLastActiveScreen, userName]);
 
   useEffect(() => {
     const backAction = () => {
@@ -366,61 +400,71 @@ export default function App() {
     return cleaned === '' ? 0 : parseInt(cleaned, 10);
   };
 
-  const formatHHMM = (time: number | null): string => {
-    if (!time) return '';
-    const date = new Date(time);
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    return `${hours}:${minutes}`;
+  const formatHHMM = (time: number | null): string => timestampToHHMM(time);
+
+  // Manual time entry: typing updates the text mirror immediately and the
+  // timestamp whenever the text becomes a complete valid HH:MM.
+  const handleChangeStartTime = (text: string) => {
+    if (isNonWorksheetScreen(currentScreen)) return;
+    const normalized = normalizeTimeInput(text);
+    const startTs = isValidTime(normalized) ? timeStringToTimestamp(normalized) : null;
+    updateFormField(currentScreen, 'startTimeText', normalized);
+    updateFormField(currentScreen, 'startTimestamp', startTs);
   };
 
-  const handleToggleStartStop = async () => {
-    if (currentScreen === 'HOME' || currentScreen === 'PEKERJAAN_CS' || currentScreen === 'PROFIL') return;
-    const currentData = formsData[currentScreen];
-
-    if (!currentData.isStarted) {
-      // Mulai sesi kerja di server CS sebelum menyalakan timer lokal.
-      // Server idempoten untuk sesi ACTIVE yang sudah ada.
-      const taskId = currentData.taskId;
-      if (!hasValue(taskId)) {
-        Alert.alert('Gagal', 'Task CS tidak valid. Buka form dari daftar pekerjaan CS.');
-        return;
-      }
-
-      try {
-        setIsLoading(true);
-        const res = await csService.startTask(taskId as string | number);
-        if (!res?.success) {
-          Alert.alert('Gagal Memulai', res?.message || 'Tidak dapat memulai sesi kerja.');
-          return;
-        }
-        updateFormField(currentScreen, 'startTimestamp', Date.now());
-        updateFormField(currentScreen, 'stopTimestamp', null);
-        updateFormField(currentScreen, 'isStarted', true);
-      } finally {
-        setIsLoading(false);
-      }
-    } else {
-      // STOP hanya menghentikan timer lokal; sesi server ditutup foreman saat task di-close.
-      updateFormField(currentScreen, 'stopTimestamp', Date.now());
-      updateFormField(currentScreen, 'isStarted', false);
-    }
+  const handleChangeStopTime = (text: string) => {
+    if (isNonWorksheetScreen(currentScreen)) return;
+    const normalized = normalizeTimeInput(text);
+    const stopTs = isValidTime(normalized) ? timeStringToTimestamp(normalized) : null;
+    updateFormField(currentScreen, 'stopTimeText', normalized);
+    updateFormField(currentScreen, 'stopTimestamp', stopTs);
   };
 
   const handleSimpan = async () => {
-    if (currentScreen === 'HOME' || currentScreen === 'PEKERJAAN_CS' || currentScreen === 'PROFIL') return;
+    if (isNonWorksheetScreen(currentScreen)) return;
     const activeData = formsData[currentScreen];
 
-    if (!activeData.startTimestamp) {
-      Alert.alert('Gagal', 'Tombol START belum ditekan!');
+    if (!hasValue(activeData.namaOperator)) {
+      Alert.alert(t('common.failed'), t('alerts.operatorRequired'));
       return;
     }
-    if (activeData.isStarted || !activeData.stopTimestamp) {
-      Alert.alert(
-        'Gagal',
-        'Tombol STOP belum ditekan! Silakan tekan STOP terlebih dahulu.'
-      );
+    if (!hasValue(activeData.nomorSO)) {
+      Alert.alert(t('common.failed'), t('alerts.soRequired'));
       return;
+    }
+    if (!activeData.startTimestamp) {
+      Alert.alert(t('common.failed'), t('alerts.startNotPressed'));
+      return;
+    }
+    if (!activeData.stopTimestamp) {
+      Alert.alert(t('common.failed'), t('alerts.stopNotPressed'));
+      return;
+    }
+
+    // Validasi khusus GNM:
+    // - Material Noted wajib diisi.
+    // - Job Noted wajib diisi jika Job Description kosong.
+    // - Noted Size wajib diisi jika salah satu dari Size, Class, Type 1, atau Type 2 kosong.
+    if (currentScreen === 'GNM') {
+      if (!hasValue(activeData.materialNoted)) {
+        Alert.alert(t('common.failed'), t('alerts.gnmMaterialNotedRequired'));
+        return;
+      }
+
+      if (!hasValue(activeData.jobDescription) && !hasValue(activeData.jobNoted)) {
+        Alert.alert(t('common.failed'), t('alerts.gnmJobNotedRequired'));
+        return;
+      }
+
+      const productFieldsEmpty =
+        !hasValue(activeData.size) ||
+        !hasValue(activeData.classVal) ||
+        !hasValue(activeData.type1) ||
+        !hasValue(activeData.type2);
+      if (productFieldsEmpty && !hasValue(activeData.notedSize)) {
+        Alert.alert(t('common.failed'), t('alerts.gnmNotedSizeRequired'));
+        return;
+      }
     }
 
     const strStart = formatHHMM(activeData.startTimestamp);
@@ -436,113 +480,12 @@ export default function App() {
       );
 
       if (isSuccess) {
-        // Laporkan progress sesi ke server CS sebelum form dibersihkan.
-        const productId = (activeData.productName || activeData.product || '').trim();
-        const jobDesc = (activeData.jobDescription || '').trim();
-        const progressRes = await csService.progressTask(
-          activeData.taskId as string | number,
-          {
-            qty: Number(activeData.finishGood) || 0,
-            product_name: productId || null,
-            job_description: jobDesc || null,
-          }
-        );
-        if (!progressRes?.success) {
-          // Form TIDAK dibersihkan — draft tetap tersimpan, operator bisa retry Simpan.
-          Alert.alert(
-            'Progress Gagal Terkirim',
-            progressRes?.message || 'Data produksi tersimpan, tapi progress ke task CS gagal. Silakan tekan Simpan lagi.'
-          );
-          return;
-        }
         await handleClear();
       }
     } catch (error) {
-      Alert.alert('Kendala Jaringan', `${error}`);
+      Alert.alert(t('common.networkIssue'), `${error}`);
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleSelectCsTask = (task: any) => {
-    setSelectedCsTask(task);
-
-    const taskObj = task?.item || task?.task || task;
-    const helperMod = getItemModule(task);
-    const directMod = getItemModule(taskObj);
-    const combinedStr = `${helperMod} ${directMod} ${JSON.stringify(taskObj)}`.toUpperCase();
-
-    let targetScreen: ScreenType | null = null;
-    
-    if (combinedStr.includes('DJG') || combinedStr.includes('DOUBLE')) {
-      targetScreen = 'DOUBLE_JACKETED';
-    } else if (combinedStr.includes('SEALING') || combinedStr.includes('SE_')) {
-      targetScreen = 'SEALING_ELEMENT';
-    } else if (
-      combinedStr.includes('RING 2') || 
-      combinedStr.includes('RING_2') || 
-      combinedStr.includes('RING2')
-    ) {
-      targetScreen = 'RING_2';
-    } else if (
-      combinedStr.includes('RING 3') || 
-      combinedStr.includes('RING_3') || 
-      combinedStr.includes('RING3')
-    ) {
-      targetScreen = 'RING_3';
-    } else if (
-      combinedStr.includes('RING 1') || 
-      combinedStr.includes('RING_1') || 
-      combinedStr.includes('RING1')
-    ) {
-      targetScreen = 'RING_1';
-    } else if (helperMod.includes('RING') || directMod.includes('RING')) {
-      targetScreen = 'RING_1';
-    }
-
-    if (targetScreen) {
-      const taskIdVal = String(
-        taskObj.taskId || taskObj.task_id || taskObj.id_task || taskObj.id || task.id || ''
-      );
-
-      const operatorName = 
-        userName || taskObj.operator_name || taskObj.operator || taskObj.nama_operator || taskObj.pic || '-';
-
-      const detectedSo = getItemSoNo(taskObj);
-      const soNum = detectedSo !== '-' ? detectedSo : (taskObj.so_no || taskObj.so_number || taskObj.nomor_so || '-');
-      
-      const classVal = 
-        taskObj.class !== undefined && taskObj.class !== null ? String(taskObj.class) :
-        taskObj.class_val !== undefined && taskObj.class_val !== null ? String(taskObj.class_val) :
-        taskObj.rating !== undefined && taskObj.rating !== null ? String(taskObj.rating) :
-        taskObj.class_rating !== undefined && taskObj.class_rating !== null ? String(taskObj.class_rating) : '';
-
-      const sizeVal = 
-        taskObj.size !== undefined && taskObj.size !== null ? String(taskObj.size) :
-        taskObj.ukuran !== undefined && taskObj.ukuran !== null ? String(taskObj.ukuran) :
-        taskObj.dimension !== undefined && taskObj.dimension !== null ? String(taskObj.dimension) : '';
-
-      const certNo = taskObj.cert_no_material || taskObj.cert_no || taskObj.material_cert_no || '-';
-
-      const updatedForms = {
-        ...formsData,
-        [targetScreen]: {
-          ...initialFormState,
-          taskId: taskIdVal,
-          namaOperator: String(operatorName),
-          nomorSO: String(soNum),
-          classVal: classVal,
-          size: sizeVal,
-          materialNoted: `Cert No. Material: ${certNo}`,
-        },
-      };
-
-      setFormsData(updatedForms);
-      saveLastActiveScreen(targetScreen);
-
-      setCurrentScreen(targetScreen);
-    } else {
-      Alert.alert('Peringatan', `Modul "${helperMod}" tidak terdeteksi.`);
     }
   };
 
@@ -592,15 +535,28 @@ export default function App() {
   }
 
   if (!isLoggedIn) {
-    return <LoginScreen onLoginSuccess={handleLoginSuccess} />;
+    if (showAbout) {
+      return (
+        <SafeAreaProvider>
+          <SafeAreaView style={styles.container}>
+            <AboutScreen onBack={() => setShowAbout(false)} />
+          </SafeAreaView>
+        </SafeAreaProvider>
+      );
+    }
+    return (
+      <LoginScreen
+        onLoginSuccess={handleLoginSuccess}
+        onOpenAbout={() => setShowAbout(true)}
+      />
+    );
   }
 
   const helperOptions = {
-    userToken,
     formsData,
     updateFormField,
-    handleToggleStartStop,
-    formatHHMM,
+    handleChangeStartTime,
+    handleChangeStopTime,
     parseIntegerInput,
     handleNavigate,
     handleSimpan,
@@ -615,18 +571,8 @@ export default function App() {
             userName={userName}
             onNavigate={handleNavigate}
             onLogout={handleLogoutSuccess}
+            onOpenAbout={() => handleNavigate('ABOUT')}
             activeScreen={activeScreen}
-          />
-        );
-
-      case 'PEKERJAAN_CS':
-        return (
-          <CsScreen
-            onBack={() => setCurrentScreen('HOME')}
-            onSelectTask={handleSelectCsTask}
-            onLogout={handleLogoutSuccess}
-            userToken={userToken}
-            userName={userName}
           />
         );
 
@@ -636,53 +582,31 @@ export default function App() {
             userName={userName}
             onBack={() => setCurrentScreen('HOME')}
             onLogout={handleLogoutSuccess}
+            onOpenAbout={() => handleNavigate('ABOUT')}
+            onUpdateUserName={setUserName}
           />
         );
+
+      case 'ABOUT':
+        return <AboutScreen onBack={() => setCurrentScreen('HOME')} />;
 
       case 'RING_1':
-        return (
-          <Ring1Screen
-            {...getRingProps('RING_1', helperOptions, lhpCatalogs.RING_1)}
-            taskId={formsData.RING_1.taskId}
-            userToken={userToken}
-          />
-        );
+        return <Ring1Screen {...getRingProps('RING_1', helperOptions, lhpCatalogs.RING_1, jobDescByArea.RING_1)} />;
 
       case 'RING_2':
-        return (
-          <Ring2Screen
-            {...getRingProps('RING_2', helperOptions, lhpCatalogs.RING_2)}
-            taskId={formsData.RING_2.taskId}
-            userToken={userToken}
-          />
-        );
+        return <Ring2Screen {...getRingProps('RING_2', helperOptions, lhpCatalogs.RING_2, jobDescByArea.RING_2)} />;
 
       case 'RING_3':
-        return (
-          <Ring3Screen
-            {...getRingProps('RING_3', helperOptions, lhpCatalogs.RING_3)}
-            taskId={formsData.RING_3.taskId}
-            userToken={userToken}
-          />
-        );
+        return <Ring3Screen {...getRingProps('RING_3', helperOptions, lhpCatalogs.RING_3, jobDescByArea.RING_3)} />;
 
       case 'SEALING_ELEMENT':
-        return (
-          <SealingElementScreen
-            {...getSealingProps(helperOptions, lhpCatalogs.SE)}
-            taskId={formsData.SEALING_ELEMENT.taskId}
-            userToken={userToken}
-          />
-        );
+        return <SealingElementScreen {...getSealingProps(helperOptions, lhpCatalogs.SE, jobDescByArea.SE)} />;
 
       case 'DOUBLE_JACKETED':
-        return (
-          <DoubleJacketScreen
-            {...getDoubleJacketProps(helperOptions)}
-            taskId={formsData.DOUBLE_JACKETED.taskId}
-            userToken={userToken}
-          />
-        );
+        return <DoubleJacketScreen {...getDoubleJacketProps(helperOptions)} />;
+
+      case 'GNM':
+        return <GnmScreen {...getGnmProps(helperOptions)} />;
 
       default:
         return null;

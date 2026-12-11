@@ -9,8 +9,14 @@ import {
   FlatList,
 } from 'react-native';
 import { RFValue } from 'react-native-responsive-fontsize';
+import { SizeCombobox } from '../common/SizeCombobox';
+import {
+  requiredFieldStyle,
+  normalFieldStyle,
+} from '../common/requiredFieldStyle';
+import { useTranslation } from '../../i18n';
 
-export interface FormSealingElementProps {
+interface FormSealingElementProps {
   size: string;
   setSize: (v: string) => void;
   machineSizes?: string[];
@@ -53,6 +59,7 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
   materialNoted: externalMaterialNoted,
   setMaterialNoted: externalSetMaterialNoted,
 }) => {
+  const { t } = useTranslation();
   const [activeModal, setActiveModal] = useState<
     'thickness' | 'hoop' | 'filler' | 'ir' | 'or' | null
   >(null);
@@ -112,6 +119,7 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
 
   const irOptions = [
     '*Tidak ada pilihan',
+    'Tanpa IR',
     'CS',
     'SS 304/304L',
     'SS 316/316L',
@@ -131,6 +139,7 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
 
   const orOptions = [
     '*Tidak ada pilihan',
+    'Tanpa OR',
     'CS',
     'SS 304/304L',
     'SS 316/316L',
@@ -161,35 +170,35 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
     switch (activeModal) {
       case 'thickness':
         return {
-          title: 'Pilih Thickness',
+          title: t('form.selectThickness'),
           data: thicknessOptions,
           onSelect: setThickness,
           selected: thickness,
         };
       case 'hoop':
         return {
-          title: 'Pilih HOOP Material',
+          title: t('se.selectHoop'),
           data: hoopOptions,
           onSelect: setHoop,
           selected: hoop,
         };
       case 'filler':
         return {
-          title: 'Pilih FILLER Material',
+          title: t('se.selectFiller'),
           data: fillerOptions,
           onSelect: setFiller,
           selected: filler,
         };
       case 'ir':
         return {
-          title: 'Pilih IR Material',
+          title: t('se.selectIr'),
           data: irOptions,
           onSelect: setIr,
           selected: ir,
         };
       case 'or':
         return {
-          title: 'Pilih OR Material',
+          title: t('se.selectOr'),
           data: orOptions,
           onSelect: setOrVal,
           selected: orVal,
@@ -205,28 +214,27 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
     <>
       
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Type</Text>
+        <Text style={styles.cardTitle}>{t('form.type')}</Text>
         <View style={styles.row}>
           <View style={styles.halfInputContainer}>
-            <Text style={styles.label}>
-              Size <Text style={styles.asterisk}>*</Text>
-            </Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Enter size"
-              placeholderTextColor="#98A2B3"
+            <Text style={styles.label}>{t('form.size')}</Text>
+            <SizeCombobox
               value={size}
-              onChangeText={setSize}
+              onChange={setSize}
+              suggestions={machineSizes}
+              placeholder={t('se.sizePlaceholder')}
+              required={!size}
             />
-            {machineSizes.length > 0 && <View style={styles.row}>{machineSizes.map((value) => <TouchableOpacity key={value} onPress={() => setSize(value)}><Text>{value}</Text></TouchableOpacity>)}</View>}
           </View>
           <View style={styles.halfInputContainer}>
-            <Text style={styles.label}>
-              Class <Text style={styles.asterisk}>*</Text>
-            </Text>
+            <Text style={styles.label}>{t('form.class')}</Text>
             <TextInput
-              style={styles.input}
-              placeholder="Enter class"
+              style={[
+                styles.input,
+                normalFieldStyle,
+                !className && requiredFieldStyle,
+              ]}
+              placeholder={t('se.classPlaceholder')}
               placeholderTextColor="#98A2B3"
               value={className}
               onChangeText={setClassName}
@@ -234,11 +242,13 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
           </View>
         </View>
 
-        <Text style={styles.label}>
-          Thickness <Text style={styles.asterisk}>*</Text>
-        </Text>
+        <Text style={styles.label}>{t('form.thickness')}</Text>
         <TouchableOpacity
-          style={styles.dropdownInput}
+          style={[
+            styles.dropdownInput,
+            normalFieldStyle,
+            !thickness && requiredFieldStyle,
+          ]}
           activeOpacity={0.7}
           onPress={() => setActiveModal('thickness')}
         >
@@ -248,15 +258,15 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
             adjustsFontSizeToFit
             minimumFontScale={0.75}
           >
-            {thickness || 'Select thickness'}
+            {thickness || t('form.thicknessPlaceholder')}
           </Text>
           <Text style={styles.arrowIcon}>▼</Text>
         </TouchableOpacity>
 
-        <Text style={styles.label}>NOTED SIZE</Text>
+        <Text style={styles.label}>{t('form.notedSizeShort')}</Text>
         <TextInput
           style={styles.input}
-          placeholder="Enter noted size"
+          placeholder={t('form.notedSizePlaceholderShort')}
           placeholderTextColor="#98A2B3"
           value={notedSizeVal}
           onChangeText={handleNotedSizeChange}
@@ -265,14 +275,16 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
 
       
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Material</Text>
+        <Text style={styles.cardTitle}>{t('form.material')}</Text>
         <View style={styles.row}>
           <View style={styles.halfInputContainer}>
-            <Text style={styles.label}>
-              HOOP <Text style={styles.asterisk}>*</Text>
-            </Text>
+            <Text style={styles.label}>{t('se.hoop')}</Text>
             <TouchableOpacity
-              style={styles.dropdownInput}
+              style={[
+                styles.dropdownInput,
+                normalFieldStyle,
+                !hoop && requiredFieldStyle,
+              ]}
               activeOpacity={0.7}
               onPress={() => setActiveModal('hoop')}
             >
@@ -282,18 +294,20 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
               >
-                {hoop || 'Select hoop'}
+                {hoop || t('se.hoopPlaceholder')}
               </Text>
               <Text style={styles.arrowIcon}>▼</Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.halfInputContainer}>
-            <Text style={styles.label}>
-              FILLER <Text style={styles.asterisk}>*</Text>
-            </Text>
+            <Text style={styles.label}>{t('se.filler')}</Text>
             <TouchableOpacity
-              style={styles.dropdownInput}
+              style={[
+                styles.dropdownInput,
+                normalFieldStyle,
+                !filler && requiredFieldStyle,
+              ]}
               activeOpacity={0.7}
               onPress={() => setActiveModal('filler')}
             >
@@ -303,7 +317,7 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
               >
-                {filler || 'Select filler'}
+                {filler || t('se.fillerPlaceholder')}
               </Text>
               <Text style={styles.arrowIcon}>▼</Text>
             </TouchableOpacity>
@@ -312,11 +326,13 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
 
         <View style={styles.row}>
           <View style={styles.halfInputContainer}>
-            <Text style={styles.label}>
-              IR <Text style={styles.asterisk}>*</Text>
-            </Text>
+            <Text style={styles.label}>{t('se.ir')}</Text>
             <TouchableOpacity
-              style={styles.dropdownInput}
+              style={[
+                styles.dropdownInput,
+                normalFieldStyle,
+                !ir && requiredFieldStyle,
+              ]}
               activeOpacity={0.7}
               onPress={() => setActiveModal('ir')}
             >
@@ -326,18 +342,20 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
               >
-                {ir || 'Select IR'}
+                {ir || t('se.irPlaceholder')}
               </Text>
               <Text style={styles.arrowIcon}>▼</Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.halfInputContainer}>
-            <Text style={styles.label}>
-              OR <Text style={styles.asterisk}>*</Text>
-            </Text>
+            <Text style={styles.label}>{t('se.or')}</Text>
             <TouchableOpacity
-              style={styles.dropdownInput}
+              style={[
+                styles.dropdownInput,
+                normalFieldStyle,
+                !orVal && requiredFieldStyle,
+              ]}
               activeOpacity={0.7}
               onPress={() => setActiveModal('or')}
             >
@@ -347,17 +365,17 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
               >
-                {orVal || 'Select OR'}
+                {orVal || t('se.orPlaceholder')}
               </Text>
               <Text style={styles.arrowIcon}>▼</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        <Text style={styles.label}>Material Noted</Text>
+        <Text style={styles.label}>{t('se.materialNoted')}</Text>
         <TextInput
           style={styles.input}
-          placeholder="Enter material noted"
+          placeholder={t('form.materialNotedPlaceholder')}
           placeholderTextColor="#98A2B3"
           value={materialNotedVal}
           onChangeText={handleMaterialNotedChange}
@@ -404,8 +422,6 @@ export const FormSealingElement: React.FC<FormSealingElementProps> = ({
   );
 };
 
-export default FormSealingElement;
-
 const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
@@ -431,9 +447,6 @@ const styles = StyleSheet.create({
     
     color: '#344054',
     marginBottom: 6,
-  },
-  asterisk: {
-    color: '#D92D20',
   },
   input: {
     borderWidth: 1,

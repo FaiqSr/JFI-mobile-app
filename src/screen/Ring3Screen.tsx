@@ -6,19 +6,15 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
-import { Alert } from '../utils/appAlert';
 import { RFValue } from 'react-native-responsive-fontsize';
 
 import { FormInformationRing3 } from '../component/forms/FormInformationRing3';
 import { FormProductRing3 } from '../component/forms/FormProductRing3';
 import { FormTime } from '../component/forms/FormTime';
 import { FormQuantity } from '../component/forms/FormQuantity';
-import { openCsPdfViewer } from '../utils/csPdf';
+import { useTranslation } from '../i18n';
 
 interface Ring3ScreenProps {
-  taskId?: string | number;
-  pdfUrl?: string;
-  userToken?: string;
   namaOperator: string;
   setNamaOperator: (v: string) => void;
   nomorSO: string;
@@ -41,14 +37,10 @@ interface Ring3ScreenProps {
   setClassVal: (v: string) => void;
   notedSize?: string;
   setNotedSize?: (v: string) => void;
-  startTimestamp: number | null;
-  setStartTimestamp?: (v: number | null) => void;
-  stopTimestamp: number | null;
-  setStopTimestamp?: (v: number | null) => void;
-  isStarted: boolean;
-  setIsStarted?: (v: boolean) => void;
-  handleToggleStartStop: () => void;
-  formatHHMM: (time: number | null) => string;
+  handleChangeStartTime: (text: string) => void;
+  handleChangeStopTime: (text: string) => void;
+  startTimeText: string;
+  stopTimeText: string;
   gantiOrder: number;
   setGantiOrder: (v: number) => void;
   repair: number;
@@ -76,9 +68,9 @@ interface Ring3ScreenProps {
 }
 
 export const Ring3Screen: React.FC<Ring3ScreenProps> = (props) => {
+  const { t } = useTranslation();
   const handleClearForm = async () => {
     const activeOperator = props.namaOperator;
-    const activeSO = props.nomorSO;
 
     props.setJobDescription('');
     if (props.setJobNoted) props.setJobNoted('');
@@ -89,10 +81,6 @@ export const Ring3Screen: React.FC<Ring3ScreenProps> = (props) => {
     props.setSize('');
     props.setClassVal('');
     if (props.setNotedSize) props.setNotedSize('');
-
-    if (props.setStartTimestamp) props.setStartTimestamp(null);
-    if (props.setStopTimestamp) props.setStopTimestamp(null);
-    if (props.setIsStarted) props.setIsStarted(false);
 
     props.setGantiOrder(0);
     props.setRepair(0);
@@ -107,16 +95,9 @@ export const Ring3Screen: React.FC<Ring3ScreenProps> = (props) => {
     props.setFinishGood(0);
 
     props.setNamaOperator(activeOperator);
-    props.setNomorSO(activeSO);
 
     if (props.onClear) {
       props.onClear();
-    }
-  };
-
-  const handleDownloadAndOpenPdf = () => {
-    if (!openCsPdfViewer(props.taskId ?? '', null)) {
-      Alert.alert('Informasi', 'ID Task CS tidak ditemukan.');
     }
   };
 
@@ -128,9 +109,9 @@ export const Ring3Screen: React.FC<Ring3ScreenProps> = (props) => {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={true}
       >
-        <Text style={styles.pageTitle}>Production Ring 3</Text>
+        <Text style={styles.pageTitle}>{t('screens.ring3Title')}</Text>
         <Text style={styles.pageSubtitle}>
-          Fill in the required information, product details, and production quantities.
+          {t('screens.ringSubtitle')}
         </Text>
 
         <FormInformationRing3
@@ -164,11 +145,10 @@ export const Ring3Screen: React.FC<Ring3ScreenProps> = (props) => {
         />
 
         <FormTime
-          startTimestamp={props.startTimestamp}
-          stopTimestamp={props.stopTimestamp}
-          isStarted={props.isStarted}
-          handleToggleStartStop={props.handleToggleStartStop}
-          formatHHMM={props.formatHHMM}
+          handleChangeStartTime={props.handleChangeStartTime}
+          handleChangeStopTime={props.handleChangeStopTime}
+          startTimeText={props.startTimeText}
+          stopTimeText={props.stopTimeText}
           gantiOrder={props.gantiOrder}
           setGantiOrder={props.setGantiOrder}
           repair={props.repair}
@@ -196,26 +176,18 @@ export const Ring3Screen: React.FC<Ring3ScreenProps> = (props) => {
 
         <View style={styles.actionRow}>
           <TouchableOpacity style={styles.actionButtonHalf} onPress={props.onBack}>
-            <Text style={styles.actionButtonText}>Back</Text>
+            <Text style={styles.actionButtonText}>{t('common.backShort')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionButtonHalf} onPress={props.onSave}>
-            <Text style={styles.actionButtonText}>Save</Text>
+            <Text style={styles.actionButtonText}>{t('common.saveShort')}</Text>
           </TouchableOpacity>
         </View>
 
         <TouchableOpacity style={styles.clearButtonFull} onPress={handleClearForm}>
-          <Text style={styles.actionButtonText}>Clear</Text>
+          <Text style={styles.actionButtonText}>{t('common.clearShort')}</Text>
         </TouchableOpacity>
       </ScrollView>
-
-      <TouchableOpacity
-        style={styles.floatingCsButton}
-        onPress={handleDownloadAndOpenPdf}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.floatingCsText}>Lihat CS (PDF)</Text>
-      </TouchableOpacity>
     </View>
   );
 };
@@ -267,25 +239,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     
     fontSize: RFValue(15),
-  },
-  floatingCsButton: {
-    position: 'absolute',
-    bottom: 20,
-    right: 16,
-    backgroundColor: '#101828',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 14,
-    elevation: 5,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-  },
-  floatingCsText: {
-    color: '#FFFFFF',
-    
-    fontWeight: '700',
-    fontSize: RFValue(12),
   },
 });
